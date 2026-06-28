@@ -1,122 +1,115 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import React, { useState, useEffect } from 'react';
+import Sidebar from './components/Sidebar';
+import Header from './components/Header';
+import StatCard from './components/StatCard';
+import AnalyticsChart from './components/AnalyticsChart';
+import MostSpendingList from './components/MostSpendingList';
+import TransactionsTable from './components/TransactionsTable';
+import SavingHistoryChart from './components/SavingHistoryChart';
+import { Wallet, CreditCard, TrendingUp } from 'lucide-react';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [profile, setProfile] = useState({ name: "Henry Norman", avatar: "" });
+  const [metrics, setMetrics] = useState({ balance: 0, spending: 0, earnings: 0, balanceChange: "", spendingChange: "", earningsChange: "" });
+  const [earningsGraph, setEarningsGraph] = useState([]); 
+  const [transactions, setTransactions] = useState([]);
+  const [analytics, setAnalytics] = useState([]);
+  const [savingHistory, setSavingHistory] = useState([]);
+
+  useEffect(() => {
+    Promise.all([
+      fetch('http://localhost:5000/profile').then(res => res.json()).catch(() => null),
+      fetch('http://localhost:5000/metrics').then(res => res.json()).catch(() => null),
+      fetch('http://localhost:5000/transactions').then(res => res.json()).catch(() => null),
+      fetch('http://localhost:5000/analytics').then(res => res.json()).catch(() => null),
+      fetch('http://localhost:5000/savingHistory').then(res => res.json()).catch(() => null)
+    ])
+    .then(([profileData, metricsData, transactionsData, analyticsData, savingHistoryData]) => {
+      if (profileData) setProfile(profileData);
+      if (analyticsData) setAnalytics(analyticsData);
+      if (savingHistoryData) setSavingHistory(savingHistoryData);
+      
+      if (metricsData) {
+        setMetrics(metricsData);
+        if (metricsData.sparklineTrend) {
+          setEarningsGraph(metricsData.sparklineTrend);
+        }
+      }
+      
+      if (transactionsData && transactionsData.length > 0) {
+        const strictTimelineDates = ["10 Jan 2025", "18 Jan 2025", "25 Jan 2025"];
+        const dynamicTransactions = transactionsData.map((tx, index) => ({
+          ...tx,
+          date: strictTimelineDates[index] || tx.date
+        }));
+        setTransactions(dynamicTransactions);
+      }
+    })
+    .catch((err) => console.error("API Connection Error:", err));
+  }, []);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    // FIX: Changed 'w-screen' to 'w-full' and added 'overflow-x-hidden' to banish the bottom scrollbar
+    <div className="flex min-h-screen w-full bg-[#FAF9F5] text-slate-800 overflow-y-auto overflow-x-hidden antialiased">
+      <Sidebar />
+      
+      {/* Scrollable Master Container Frame */}
+      {/* FIX: Set max-w-[1280px] to elegantly group cards together relative to the sidebar */}
+      <div className="flex-1 flex flex-col p-5 lg:p-6 max-w-[1280px] mx-auto w-full overflow-hidden">
+        <Header profile={profile} />
+        
+        {/* Dynamic Inner Layout Body - Using tighter gap-5 tracking */}
+        <div className="flex flex-col mt-5 gap-5 w-full">
+          
+          {/* Row 1: Top Metric summary indicators */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <StatCard 
+              title="Total Balance" 
+              amount={metrics.balance} 
+              change={metrics.balanceChange} 
+              updateTime={metrics.balanceTime || "1d ago"} 
+              icon={<Wallet size={18} />} 
+            />
+            <StatCard 
+              title="Total Spending" 
+              amount={metrics.spending} 
+              change={metrics.spendingChange} 
+              updateTime={metrics.spendingTime || "30m ago"} 
+              icon={<CreditCard size={18} />} 
+            />
+            <StatCard 
+              title="Monthly Earnings" 
+              amount={metrics.earnings} 
+              change={metrics.earningsChange} 
+              updateTime={metrics.earningsTime || "30m ago"} 
+              icon={<TrendingUp size={18} />} 
+              showGraph={true} 
+              graphData={earningsGraph} 
+            />
+          </div>
 
-      <div className="ticks"></div>
+          {/* Row 2: Analytics Reports & Most Spending Panel */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+            <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between">
+              <AnalyticsChart chartData={analytics} />
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between">
+              <MostSpendingList />
+            </div>
+          </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+          {/* Row 3: Latest Transactions & Saving History Panel */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+            <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between">
+              <TransactionsTable transactions={transactions} />
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between">
+              <SavingHistoryChart data={savingHistory} />
+            </div>
+          </div>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        </div>
+      </div>
+    </div>
+  );
 }
-
-export default App
